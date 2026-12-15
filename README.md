@@ -1,5 +1,4 @@
 # FMCG Inventory Intelligence & Replenishment System (MATH 461)
-
 **Course:** MATH 461 — Fundamentals of Machine Learning (7th Semester, BS Mathematics)
 > **Live Streamlit App:** [Open Interactive Dashboard](https://retail-inventory-analytics-and-demand-forecasting.streamlit.app/)
 **Starting Repository:** [`sonowalvaibhav/Retail-Inventory-Analytics-and-Demand-Forecasting`](https://github.com)  
