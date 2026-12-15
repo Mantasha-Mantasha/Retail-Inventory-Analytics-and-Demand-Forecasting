@@ -20,3 +20,7 @@ Thumbs.db
 # Large dataset files
 *.csv
 data/
+
+!models/improved_xgb.joblib
+!reports/improved_comparison.csv
+!reports/test_predictions.csv

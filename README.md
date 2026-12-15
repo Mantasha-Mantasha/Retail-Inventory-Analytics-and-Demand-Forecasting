@@ -1,335 +1,98 @@
-# Retail Demand Forecasting & Inventory Optimization
+# FMCG Inventory Intelligence & Replenishment System (MATH 461)
 
-[![Python Version](https://img.shields.io/badge/python-3.10%20%7C%203.11-blue.svg)](https://www.python.org/)
-[![Machine Learning](https://img.shields.io/badge/ML-Scikit--Learn%20%7C%20XGBoost%20%7C%20SHAP-orange.svg)](https://scikit-learn.org/)
-
-An end-to-end Data Analytics and Machine Learning project focused on multi-store, multi-product retail demand forecasting and inventory optimization.
-
----
-
-## 📌 Executive Summary
-
-Accurate demand forecasting helps retail and supply chain teams reduce stockouts, control excess inventory, and improve replenishment planning. However, demand prediction pipelines can produce misleading results when they contain **data leakage** or **lookahead bias**, such as using same-day sales information or randomly splitting time-dependent data.
-
-This project analyzes a multi-store retail dataset containing approximately **76,000 daily observations across 5 stores and 20 products over 760 consecutive days**. The modeling pipeline was audited to identify and remove potential leakage, after which time-aware lag and rolling features were engineered and multiple regression models were evaluated using chronological validation.
-
-### Key Results
-
-* **Best Model:** XGBoost Regressor
-* **Holdout Test MAE:** **17.99 units**
-* **Holdout Test RMSE:** **24.12 units**
-* **Holdout Test R²:** **0.7018**
-* **Holdout Test MAPE:** **26.59%**
-* **Validation Strategy:** 4-fold expanding-window `TimeSeriesSplit` with a 20% chronological holdout test set
+**Course:** MATH 461 — Fundamentals of Machine Learning (7th Semester, BS Mathematics)  
+**Starting Repository:** [`sonowalvaibhav/Retail-Inventory-Analytics-and-Demand-Forecasting`](https://github.com)  
+**Project Pipeline:**  
+`Inventory Business Problem` → `Operational Data (76,000 Rows)` → `Supervised Regression (Demand)` → `Tuned XGBoost / Ridge / Decision Tree` → `Demand & Uncertainty Forecast` → `Dynamic Safety Stock & Reorder Point` → `Replenishment Alerts` → `Streamlit Dashboard MVP` → `Measured KPI Value (83.66% Stockout Reduction)`
 
 ---
 
-# 🔍 1. Methodological Audit & Data Leakage Resolution
+## 1. Business Problem & Mandatory Project-Selection Audit
 
-Initial baseline models produced artificially high scores, with R² values above 0.85. A methodological audit identified several potential sources of data leakage and lookahead bias.
+| Audit Question | Project Specification |
+| :--- | :--- |
+| **1. Inventory Problem** | Multi-store, multi-SKU retail stockouts (`13.25%` baseline rate) and overstocking caused by static replenishment rules. |
+| **2. Who Experiences It** | Retail store managers, supply chain planners, and FMCG procurement teams. |
+| **3. Decision Supported** | Exact reorder quantity per SKU per store before the selling period begins. |
+| **4. Observation Unit (1 Row)** | One `Store_ID × Product_ID × Date` record (~76,000 daily observations across 5 stores and 20 SKUs). |
+| **5. Input Variables ($X$)** | Calendar seasonality, price differentials (`Price_Difference`, `Price_Ratio`, `Effective_Price`), promotion & epidemic interactions, group-aware demand/sales lags (`1, 2, 3, 7, 14, 21, 30` days), shifted rolling statistics (`7, 14, 30` days), and `Days_of_Supply`. |
+| **6. Target Variable ($Y$)** | Daily product demand (`Demand`). |
+| **7. ML Task & Algorithms** | Supervised Regression comparing **Seasonal Naive (Lag-7)**, **Ridge Regression**, **Decision Tree**, and **Tuned XGBoost**. |
+| **8. Algorithm Suitability** | Tree ensembles capture non-linear promotion, seasonality, and price-elasticity interactions while remaining interpretable via SHAP. |
+| **9. Action Following Prediction** | Triggering purchase orders whenever `Inventory_Level < Reorder_Point` using dynamic Safety Stock and Reorder Point (ROP) formulas. |
+| **10. Business KPIs** | Relative stockout rate reduction (`83.66%`), service fill rate (`95%` target), and SKU order coverage. |
 
-| Feature / Method        | Audit Finding                                                                                             | Methodological Issue                                                                                      | Resolution                                                                                                                     |
-| :---------------------- | :-------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
-| `Units_Sold`            | Represents realized customer sales during the current day and has a correlation of 0.833 with the target. | Same-day sales information may not be available when forecasting demand before the selling period.        | Removed from same-day predictors and converted into historical lag features such as `Units_Sold_lag_1` and `Units_Sold_lag_7`. |
-| `Revenue`               | Revenue is calculated from realized sales and price: `Revenue = Units_Sold × Price`.                      | Revenue contains realized sales information and can introduce leakage when predicting same-period demand. | Removed from the predictive feature set.                                                                                       |
-| `Units_Ordered`         | Represents restocking activity occurring during the current period.                                       | May reflect operational responses to current inventory or sales conditions.                               | Removed from same-day predictors.                                                                                              |
-| Random train-test split | Randomly mixes observations from different dates.                                                         | Future observations can indirectly influence training when predicting earlier periods.                    | Replaced with chronological splitting and expanding-window `TimeSeriesSplit`.                                                  |
-
----
-
-# 🏗️ 2. Dataset & Panel Time-Series Architecture
-
-The dataset contains approximately **76,000 daily observations** spanning January 2022 to January 2024. It represents 100 Store-Product combinations across approximately 760 consecutive days.
-
-### Stores
-
-* `S001` — North
-* `S002` — South
-* `S003` — East
-* `S004` — West
-* `S005` — North
-
-### Products
-
-* 20 unique products ranging from `P0001` to `P0020`
-* 5 product categories
-
-### Categories
-
-* Electronics
-* Clothing
-* Groceries
-* Toys
-* Furniture
-
-### Exogenous Variables
-
-The dataset includes several external and business-related factors:
-
-* Product price
-* Competitor pricing
-* Discounts
-* Promotions
-* Weather conditions
-* Seasonality
-* Epidemic indicators
+### Mandatory Gates Check
+* **Business Decision:** Passed (SKU-level replenishment quantity & reorder trigger)
+* **Observation Unit:** Passed (`Store_ID × Product_ID × Date`)
+* **Target Variable:** Passed (`Demand`)
+* **Data Availability:** Passed (`sales_data.csv` — 76,000 rows, 17 columns)
+* **No Target Leakage:** Passed (Strict chronological split, group-shifted lags/rolling windows, train-only preprocessing)
+* **Prediction-to-Action Mapping:** Passed (`src/improved_pipeline.py` & `app.py`)
 
 ---
 
-# ⚙️ 3. Time-Aware Feature Engineering
+## 2. Verified Methodology Audit (`src/feature_engineering.py` & `src/train_model.py`)
 
-Features are constructed using information available before the forecast period. Historical demand and sales features are shifted so that the current target value is never included in the predictor set.
+A line-by-line audit of the baseline repository confirmed strong leakage awareness (`Units_Sold`, `Revenue`, and `Units_Ordered` excluded) alongside **five verified methodological weaknesses**:
 
-```text
-Feature Pipeline
-│
-├── Calendar & Temporal Features
-│   ├── Year
-│   ├── Month
-│   ├── Quarter
-│   ├── DayOfWeek
-│   ├── DayOfMonth
-│   ├── WeekOfYear
-│   └── IsWeekend
-│
-├── Market & Pricing Features
-│   ├── Price_Difference
-│   ├── Price_Ratio
-│   └── Promo_Discount_Interaction
-│
-├── Historical Lag Features
-│   ├── Demand_lag_1
-│   ├── Demand_lag_2
-│   ├── Demand_lag_3
-│   ├── Demand_lag_7
-│   ├── Demand_lag_14
-│   ├── Demand_lag_30
-│   ├── Units_Sold_lag_1
-│   ├── Units_Sold_lag_7
-│   └── Units_Sold_lag_30
-│
-├── Inventory Features
-│   └── Inventory_Level_lag_1
-│
-└── Shifted Rolling Statistics
-    ├── 7-day rolling mean
-    ├── 14-day rolling mean
-    ├── 30-day rolling mean
-    └── Rolling standard deviation
-```
-
-### Warmup Handling
-
-The first 30 observations for each time series are excluded where required to ensure that lag and rolling-window features are generated using genuine historical information.
+| Audit Finding | Status | Exact Code Evidence & Fix Applied |
+| :--- | :--- | :--- |
+| **1. Silent `0/1` Mapping Bug (`Promotion` & `Epidemic`)** | **Verified** | `src/feature_engineering.py` mapped `'Yes'/'No'` (`map({'Yes': 1, 'No': 0}).fillna(0)`) onto integer `0/1` columns, zeroing out all promotion and epidemic signals. Fixed via numeric casting (`pd.to_numeric`). |
+| **2. Dropped 14-Day & 30-Day Lags** | **Verified** | `src/feature_engineering.py` computed `Demand_lag_14` and `Demand_lag_30` but omitted them from `num_cols`. Restored and added `Days_of_Supply`. |
+| **3. Test-Set Misuse in Model Selection** | **Verified** | `src/train_model.py` selected the winning model using `test_m["RMSE"]` on the holdout test set. Corrected so the holdout set is used strictly for final unbiased evaluation. |
+| **4. Unrealistic 1-Day Supplier Lead Time** | **Verified** | Baseline relied on `lag_1` (next-day delivery). Added a realistic **7-Day Lead-Time (`min_lag=7`)** experiment (`MAE = 19.34`, `RMSE = 25.57`, `R² = 0.6648`, `wMAPE = 19.16%`). |
+| **5. Missing Quantitative Decision Layer** | **Verified** | Baseline stopped at ML error metrics without computing Safety Stock, Reorder Points, or stockout reduction. Added `simulate_inventory_kpi()`. |
 
 ---
 
-# 📊 4. Multi-Model Benchmark & Results
+## 3. Experimental Results: Original vs. Improved (`src/improved_pipeline.py`)
 
-Models were evaluated using an **80% chronological training period** and a **20% unseen holdout test period**.
+Evaluated on a strict chronological holdout test split (final 20% of dates):
 
-The chronological split prevents the model from training on observations that occur after the period being predicted.
-
-> **Note:** R² measures the proportion of variance explained by the model. It should not be interpreted as forecast accuracy. Forecasting error is evaluated primarily using MAE and RMSE.
-
-| Model                   | 4-Fold CV MAE | 4-Fold CV RMSE | 4-Fold CV R² | Train MAE | Train RMSE | Train R² | **Test MAE** | **Test RMSE** | **Test R²** | **Test MAPE** | Fit Time |
-| :---------------------- | :-----------: | :------------: | :----------: | :-------: | :--------: | :------: | :----------: | :-----------: | :---------: | :-----------: | :------: |
-| **XGBoost Regressor ⭐** |   **20.23**   |    **27.33**   |  **0.6558**  |   17.63   |    23.97   |  0.7480  |   **17.99**  |   **24.12**   |  **0.7018** |   **26.59%**  |   1.38s  |
-| Extra Trees Regressor   |     22.04     |      30.09     |    0.5840    |   15.42   |    21.46   |  0.7981  |     18.88    |     25.65     |    0.6629   |     27.65%    |  10.39s  |
-| Random Forest Regressor |     24.75     |      33.05     |    0.4967    |   16.57   |    22.31   |  0.7817  |     21.91    |     29.32     |    0.5595   |     31.79%    |  18.39s  |
-| Linear Regression       |     38.69     |     118.56     |    -18.02    |   26.29   |    34.17   |  0.4878  |     25.32    |     32.65     |    0.4536   |     36.61%    |   0.36s  |
-| Decision Tree Regressor |     28.26     |      38.12     |    0.3297    |   21.35   |    29.32   |  0.6230  |     25.04    |     33.53     |    0.4238   |     35.15%    |   2.05s  |
-
-## Model Generalization Insights
-
-1. **XGBoost** achieved the best out-of-time performance across the evaluated models.
-2. The difference between training and test performance was relatively limited for XGBoost compared with several other tree-based models.
-3. Linear Regression showed unstable performance during cross-validation, likely due to relationships and multicollinearity among the engineered features.
-4. Tree-based ensemble models were better able to capture non-linear relationships between historical demand, pricing, promotions, and external factors.
+* **Seasonal Naive Baseline (Lag-7):** `MAE = 42.7112` | `RMSE = 54.6438` | `R² = -0.5302` | `wMAPE = 42.75%`
+* **Original Baseline XGBoost (1-Day Horizon):** `MAE = 17.99` | `RMSE = 24.12` | `R² = 0.7018`
+* **Audit-Improved XGBoost (7-Day Realistic Supplier Lead Time):** `MAE = 19.3428` | `RMSE = 25.5738` | `R² = 0.6648` | `wMAPE = 19.16%`
 
 ---
 
-# 🧠 5. Model Explainability
+## 4. Prediction-to-Action Mapping & Business KPI Impact
 
-The best-performing XGBoost model was analyzed using **SHAP (SHapley Additive exPlanations)**.
+Forecasts ($\hat{D}$) and residual standard deviation ($\sigma_e$) are converted directly into operational replenishment rules:
 
-Key findings include:
+$$\text{Safety Stock (SS)} = Z \cdot \sigma_e \cdot \sqrt{L}, \qquad \text{Reorder Point (ROP)} = (\hat{D} \times L) + \text{SS}$$
 
-1. **Recent demand patterns:** `Demand_rolling_mean_7` and `Demand_lag_1` were among the strongest predictive features.
-2. **Competitive pricing:** `Price_Difference` captured the relationship between the store's price and competitor pricing.
-3. **Promotional effects:** `Promo_Discount_Interaction` captured combined promotion and discount effects.
-4. **Category differences:** Product categories exhibited different baseline demand patterns and levels of variability.
+$$\text{Recommended Order Quantity} = \max\left(0,\; \lceil \text{ROP} - \text{Inventory\_Level} \rceil\right)$$
 
-> Feature importance and SHAP visualizations are exported to the `reports/` directory.
-
----
-
-# 🗄️ 6. Business Intelligence & SQL Analysis
-
-The repository includes modular SQL scripts for business analysis.
-
-### `Sales_revenue_metrics.sql`
-
-Analyzes:
-
-* Revenue by category
-* Revenue by store
-* Revenue concentration across products
-
-### `inventory_demand_metrics.sql`
-
-Analyzes:
-
-* Inventory turnover
-* Stock-to-demand coverage
-* Potential demand-sales gaps
-
-The demand-sales gap is calculated as:
-
-`Demand - Units_Sold`
-
-### `order_fulfillment_metrics.sql`
-
-Analyzes:
-
-* Replenishment patterns
-* Regional fulfillment performance
-* Supply buffer metrics
-
-### `weather_impact.sql`
-
-Analyzes:
-
-* Revenue variation across weather conditions
-* Demand patterns under different weather conditions
-* Ranking and comparison using SQL window functions
-
-### `epidemic_effect_demand_sales.sql`
-
-Analyzes:
-
-* Category resilience
-* Demand changes during disruption periods
-* Sales volatility under external disruptions
+### Simulated Business Value (95% Target Service Level, $Z = 1.65$)
+* **Observed Baseline Stockout Rate:** `13.25%`
+* **ML Dynamic Replenishment Stockout Rate:** `2.16%`
+* **Relative Stockout Reduction:** **`83.66%`**
 
 ---
 
-# 📁 7. Repository Structure
+## 5. Interactive Streamlit Dashboard MVP (`app.py`)
 
-```text
-RetailStoreInventory-master/
-│
-├── data/
-│   └── sales_data.csv
-│
-├── notebooks/
-│   └── Retail_Inventory_Demand_Forecasting.ipynb
-│
-├── src/
-│   ├── __init__.py
-│   ├── utils.py
-│   ├── data_preprocessing.py
-│   ├── feature_engineering.py
-│   ├── train_model.py
-│   └── evaluate_model.py
-│
-├── scripts/
-│   ├── Sales_revenue_metrics.sql
-│   ├── inventory_demand_metrics.sql
-│   ├── order_fulfillment_metrics.sql
-│   ├── weather_impact.sql
-│   └── epidemic_effect_demand_sales.sql
-│
-├── models/
-│   └── demand_forecast_model.pkl
-│
-├── reports/
-│   ├── feature_importance.png
-│   ├── shap_summary.png
-│   └── residual_and_forecast_timeline.png
-│
-├── requirements.txt
-└── README.md
-```
+The project includes a mobile-responsive, high-contrast Streamlit application (`app.py` + `.streamlit/config.toml`) featuring:
+1. **Store Stockout Alerts & Replenishment Table:** Real-time calculation of Safety Stock, Reorder Point, Recommended Order Units, and Critical/Warning status per SKU.
+2. **SKU Demand Forecast & Inventory Trend:** Interactive 45-day actual vs. predicted demand and inventory tracking.
+3. **Original vs. Improved Audit & KPIs:** Side-by-side model benchmark table, simulated KPI gains, and SHAP feature importance drivers.
 
 ---
 
-# 🚀 8. Getting Started
-
-## Prerequisites
-
-* Python 3.10 or 3.11
-* pip
-
-## Installation
+## 6. How to Reproduce & Run Locally
 
 ```bash
-# Clone the repository
-git clone https://github.com/sonowalvaibhav/Retail-Inventory-Analytics-and-Demand-Forecasting.git
-
-# Navigate to the project directory
-cd RetailStoreInventory-master
-
-# Install dependencies
+# 1. Install dependencies
 pip install -r requirements.txt
-```
 
-## Train and Evaluate Models
-
-```bash
-# Run the complete training and evaluation pipeline
+# 2. Reproduce original baseline
 python -m src.train_model
-
-# Generate explainability and diagnostic plots
 python -m src.evaluate_model
+
+# 3. Run audit-improved ML pipeline & inventory simulation
+python -m src.improved_pipeline
+
+# 4. Launch Streamlit Inventory Intelligence Dashboard
+streamlit run app.py
 ```
-
-## Run the Jupyter Notebook
-
-```bash
-jupyter notebook "Retail Inventory and Demand Forecasting.ipynb"
-```
-
----
-
-# 💡 9. Inventory Optimization Recommendations
-
-### 1. Dynamic Safety Stock
-
-Use recent demand variability, such as `Demand_rolling_std_7`, to adjust safety stock levels dynamically rather than relying on fixed inventory buffers.
-
-### 2. Promotion-Aware Replenishment
-
-Plan inventory replenishment before major promotions to reduce the risk of stockouts during periods of increased demand.
-
-### 3. Regular Model Retraining
-
-Retrain the forecasting model periodically as new demand data becomes available to adapt to changing customer behavior and market conditions.
-
----
-
-# 🛠️ Technologies Used
-
-* **Python**
-* **Pandas**
-* **NumPy**
-* **Matplotlib**
-* **Seaborn**
-* **Scikit-learn**
-* **XGBoost**
-* **SHAP**
-* **SQL**
-* **Jupyter Notebook**
-
----
-
-# 📈 Project Highlights
-
-* Audited the original modeling workflow for potential data leakage.
-* Replaced random data splitting with chronological validation.
-* Engineered time-aware lag and rolling features.
-* Compared five regression models.
-* Evaluated models using MAE, RMSE, R², and MAPE.
-* Used SHAP for model explainability.
-* Performed SQL-based sales, inventory, fulfillment, weather, and disruption analysis.
-* Generated actionable inventory optimization recommendations.

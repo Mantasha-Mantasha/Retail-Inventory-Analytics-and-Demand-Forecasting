@@ -1,0 +1,6 @@
+Model,MAE,RMSE,R2,wMAPE (%)
+Seasonal Naive (Lag-7),42.7112,54.6438,-0.5302,42.75
+Ridge Regression (Improved),25.301,32.6109,0.455,25.33
+Decision Tree (Improved),24.837,32.4301,0.461,24.86
+XGBoost (Improved & Tuned),19.6853,26.1228,0.6503,19.7
+XGBoost (7-Day Lead Time),19.1428,25.5738,0.6648,19.16
