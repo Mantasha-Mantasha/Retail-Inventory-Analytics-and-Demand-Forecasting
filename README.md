@@ -15,8 +15,8 @@
 | **2. Who Experiences It** | Retail store managers, supply chain planners, and FMCG procurement teams. |
 | **3. Decision Supported** | Exact reorder quantity per SKU per store before the selling period begins. |
 | **4. Observation Unit (1 Row)** | One `Store_ID × Product_ID × Date` record (~76,000 daily observations across 5 stores and 20 SKUs). |
-| **5. Input Variables ($X$)** | Calendar seasonality, price differentials (`Price_Difference`, `Price_Ratio`, `Effective_Price`), promotion & epidemic interactions, group-aware demand/sales lags (`1, 2, 3, 7, 14, 21, 30` days), shifted rolling statistics (`7, 14, 30` days), and `Days_of_Supply`. |
-| **6. Target Variable ($Y$)** | Daily product demand (`Demand`). |
+| **5. Input Variables (X)** | Calendar seasonality, price differentials (`Price_Difference`, `Price_Ratio`, `Effective_Price`), promotion & epidemic interactions, group-aware demand/sales lags (`1, 2, 3, 7, 14, 21, 30` days), shifted rolling statistics (`7, 14, 30` days), and `Days_of_Supply`. |
+| **6. Target Variable (Y)** | Daily product demand (`Demand`). |
 | **7. ML Task & Algorithms** | Supervised Regression comparing **Seasonal Naive (Lag-7)**, **Ridge Regression**, **Decision Tree**, and **Tuned XGBoost**. |
 | **8. Algorithm Suitability** | Tree ensembles capture non-linear promotion, seasonality, and price-elasticity interactions while remaining interpretable via SHAP. |
 | **9. Action Following Prediction** | Triggering purchase orders whenever `Inventory_Level < Reorder_Point` using dynamic Safety Stock and Reorder Point (ROP) formulas. |
