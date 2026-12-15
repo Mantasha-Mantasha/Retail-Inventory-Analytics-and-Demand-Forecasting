@@ -58,13 +58,13 @@ Evaluated on a strict chronological holdout test split (final 20% of dates):
 
 ## 4. Prediction-to-Action Mapping & Business KPI Impact
 
-Forecasts ($\hat{D}$) and residual standard deviation ($\sigma_e$) are converted directly into operational replenishment rules:
+Forecasts (`D̂`) and residual standard deviation (`σ_e`) are converted directly into operational replenishment rules:
 
-$$\text{Safety Stock (SS)} = Z \cdot \sigma_e \cdot \sqrt{L}, \qquad \text{Reorder Point (ROP)} = (\hat{D} \times L) + \text{SS}$$
+- **Safety Stock (SS):** `Z × σ_e × √L`
+- **Reorder Point (ROP):** `(D̂ × L) + SS`
+- **Recommended Order Quantity:** `max(0, ⌈ROP - Inventory_Level⌉)`
 
-$$\text{Recommended Order Quantity} = \max\left(0,\; \lceil \text{ROP} - \text{Inventory\_Level} \rceil\right)$$
-
-### Simulated Business Value (95% Target Service Level, $Z = 1.65$)
+### Simulated Business Value (95% Target Service Level, Z = 1.65)
 * **Observed Baseline Stockout Rate:** `13.25%`
 * **ML Dynamic Replenishment Stockout Rate:** `2.16%`
 * **Relative Stockout Reduction:** **`83.66%`**
