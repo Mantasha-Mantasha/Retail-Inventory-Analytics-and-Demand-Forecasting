@@ -1,6 +1,7 @@
 # FMCG Inventory Intelligence & Replenishment System (MATH 461)
 
-**Course:** MATH 461 — Fundamentals of Machine Learning (7th Semester, BS Mathematics)  
+**Course:** MATH 461 — Fundamentals of Machine Learning (7th Semester, BS Mathematics)
+**Live Streamlit App:** [Open Interactive Dashboard](https://streamlit.app)
 **Starting Repository:** [`sonowalvaibhav/Retail-Inventory-Analytics-and-Demand-Forecasting`](https://github.com)  
 **Project Pipeline:**  
 `Inventory Business Problem` → `Operational Data (76,000 Rows)` → `Supervised Regression (Demand)` → `Tuned XGBoost / Ridge / Decision Tree` → `Demand & Uncertainty Forecast` → `Dynamic Safety Stock & Reorder Point` → `Replenishment Alerts` → `Streamlit Dashboard MVP` → `Measured KPI Value (83.66% Stockout Reduction)`
